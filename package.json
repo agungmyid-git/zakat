@@ -1,0 +1,10 @@
+{
+  "name": "zakat",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/zakat.test.mjs",
+    "dev": "python -m http.server 8766 -d public",
+    "deploy": "npx wrangler deploy"
+  }
+}
