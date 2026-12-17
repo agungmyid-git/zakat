@@ -379,3 +379,12 @@ details.more + .field, details.more + .check { margin-top: 14px; }
 .home:hover .brand-name { opacity: .85; }
 .home:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .home + .support { margin-left: auto; }
+
+/* ---------- stepper jumlah (klik + / −) ---------- */
+.step-row { display: grid; grid-template-columns: 1fr auto auto; align-items: center; column-gap: 10px; }
+.step-row .label { margin: 0; }
+.step-row .hint { grid-column: 1 / -1; }
+.step-unit { color: var(--muted); font-size: 14px; font-weight: 600; min-width: 42px; }
+.big-step button { width: 40px; height: 40px; font-size: 20px; }
+.big-step input { width: 52px; font-size: 18px; }
+.big-step input[readonly] { cursor: default; }

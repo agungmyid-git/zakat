@@ -55,11 +55,11 @@ const F = {
   nilaiLain: { type: 'rp', label: 'Nilai / pendapatan', ph: '0' },
   biayaLain: { type: 'rp', label: 'Biaya perawatan, pajak, dan operasional setahun', ph: '0' },
 
-  jiwa: { type: 'num', label: 'Jumlah jiwa (termasuk diri sendiri)', def: 1, int: true, unit: 'orang' },
+  jiwa: { type: 'step', label: 'Jumlah jiwa', def: 1, min: 1, max: 50, readonly: true, unit: 'orang', hint: 'Termasuk diri sendiri dan keluarga yang ditanggung.' },
   tarifFitrah: { type: 'rp', label: 'Besaran per jiwa', def: ACUAN.fitrah.rupiah, hint: `${ACUAN.fitrah.dasar}: Rp 50.000 setara ${fmtNum(ACUAN.fitrah.berasKg)} kg atau ${fmtNum(ACUAN.fitrah.berasLiter)} liter beras. BAZNAS daerah dapat menetapkan nilai lain sesuai harga beras setempat.` },
 
-  hari: { type: 'num', label: 'Jumlah hari puasa yang ditinggalkan', ph: 'mis. 30', int: true, unit: 'hari' },
-  orang: { type: 'num', label: 'Untuk berapa orang', def: 1, int: true, unit: 'orang' },
+  hari: { type: 'step', label: 'Jumlah hari puasa yang ditinggalkan', def: 0, min: 0, max: 360, unit: 'hari' },
+  orang: { type: 'step', label: 'Untuk berapa orang', def: 1, min: 1, max: 20, readonly: true, unit: 'orang' },
   tarifFidyah: { type: 'rp', label: 'Besaran per hari', def: ACUAN.fidyah.rupiah, hint: `${ACUAN.fidyah.dasar}: Rp 65.000 per hari per jiwa, setara satu kali makan lengkap.` },
 };
 
@@ -154,6 +154,14 @@ function fieldHtml(k) {
     return `<div class="field" data-f="${k}"><span class="label">${esc(f.label)}</span><div class="seg" role="group" aria-label="${esc(f.label)}">${
       f.opts.map(([v, l]) => `<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${S[k] === v}">${esc(l)}</button>`).join('')
     }</div>${hint}</div>`;
+  }
+  if (f.type === 'step') {
+    return `<div class="field step-row" data-f="${k}"><span class="label" id="l_${k}">${esc(f.label)}</span>
+      <div class="stepper big-step" role="group" aria-labelledby="l_${k}">
+        <button type="button" class="dec" data-step="${k}" data-d="-1" aria-label="Kurangi">−</button>
+        <input type="text" inputmode="numeric" id="f_${k}" data-k="${k}" value="${S[k] ?? 0}" ${f.readonly ? 'readonly tabindex="-1"' : ''} aria-label="${esc(f.label)}">
+        <button type="button" class="inc" data-step="${k}" data-d="1" aria-label="Tambah">+</button>
+      </div>${f.unit ? `<span class="step-unit">${esc(f.unit)}</span>` : ''}${hint}</div>`;
   }
   if (f.type === 'check') {
     return `<label class="check" data-f="${k}"><input type="checkbox" id="f_${k}" data-k="${k}" ${S[k] ? 'checked' : ''}><span>${esc(f.label)}</span></label>`;
@@ -349,6 +357,14 @@ function buildTabs() {
 
 const fields = $('#fields');
 fields.addEventListener('click', (e) => {
+  const st = e.target.closest('button[data-step]');
+  if (st) {
+    const k = st.dataset.step, f = F[k];
+    S[k] = Math.max(f.min ?? 0, Math.min(f.max ?? 999, (+S[k] || 0) + +st.dataset.d));
+    $('#f_' + k).value = S[k];
+    update();
+    return;
+  }
   const b = e.target.closest('.seg button');
   if (!b) return;
   S[b.dataset.k] = b.dataset.v;
@@ -363,7 +379,11 @@ fields.addEventListener('input', (e) => {
   const k = el.dataset.k;
   if (!k || el.type !== 'text') return;
   const f = F[k];
-  if (f.type === 'rp' || f.int) {
+  if (f.type === 'step') {
+    const v = Math.min(f.max ?? 999, parseRp(el.value));
+    el.value = el.value === '' ? '' : v;
+    S[k] = Math.max(f.min ?? 0, v);
+  } else if (f.type === 'rp' || f.int) {
     const fromEnd = el.value.length - el.selectionStart;
     const v = parseRp(el.value);
     el.value = v ? v.toLocaleString('id-ID') : '';
@@ -379,6 +399,7 @@ fields.addEventListener('blur', (e) => {
   const el = e.target;
   const k = el.dataset?.k;
   if (k && F[k]?.type === 'num' && !F[k].int) el.value = fmtInput(k, S[k]);
+  if (k && F[k]?.type === 'step') el.value = S[k];
 }, true);
 
 $('#reset').onclick = () => {
