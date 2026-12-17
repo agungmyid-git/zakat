@@ -45,15 +45,19 @@ export const nisabEmas = (hargaEmas = ACUAN.emas.harga) => bulat(ACUAN.emas.nisa
 
 // ---------- Zakat penghasilan (profesi) ----------
 // skema 'baznas': nisab tetap menurut SK Ketua BAZNAS; 'emas': 85 gram x harga emas hari ini.
-// periode 'bulan' | 'tahun'. pengurang: kebutuhan pokok/cicilan (opsional, tidak dipakai BAZNAS).
+// periode 'bulan' | 'tahun'. pokok: kebutuhan pokok untuk periode itu; cicilan: per bulan, di mode tahunan dikalikan kaliCicilan
+// (bawaan 12). Keduanya opsional dan tidak dipakai BAZNAS.
 // Mode tahunan: gaji diisi per bulan lalu dikalikan jumlah bulan (kali, bawaan 12); lain diisi total setahun.
-export function zakatPenghasilan({ gaji, lain, pengurang, periode = 'bulan', skema = 'baznas', hargaEmas, kali = 12 } = {}) {
+export function zakatPenghasilan({ gaji, lain, pokok, cicilan, kaliCicilan = 12, periode = 'bulan', skema = 'baznas', hargaEmas, kali = 12 } = {}) {
   const perBulan = periode === 'bulan';
   const k = perBulan ? 1 : Math.max(1, Math.floor(n(kali) || 12));
   const gajiTotal = n(gaji) * k;
   const bruto = gajiTotal + n(lain);
-  const kurang = Math.min(n(pengurang), bruto);
-  const dasar = bruto - kurang;
+  const kc = perBulan ? 1 : Math.max(1, Math.floor(n(kaliCicilan) || 12));
+  const kurangPokok = Math.min(n(pokok), bruto);
+  const cicilanTotal = n(cicilan) * kc;
+  const kurangCicilan = Math.min(cicilanTotal, bruto - kurangPokok);
+  const dasar = bruto - kurangPokok - kurangCicilan;
   let nisab;
   if (skema === 'emas') {
     const tahunan = nisabEmas(hargaEmas ?? ACUAN.emas.harga);
@@ -67,7 +71,8 @@ export function zakatPenghasilan({ gaji, lain, pengurang, periode = 'bulan', ske
     { label: k > 1 ? `Gaji ${rp(n(gaji))} × ${k} bulan` : 'Gaji / pendapatan tetap', nilai: gajiTotal, jenis: 'plus' },
   ];
   if (n(lain)) rows.push({ label: 'Pendapatan lain (bonus, THR, honor)', nilai: n(lain), jenis: 'plus' });
-  if (kurang) rows.push({ label: 'Kebutuhan pokok / cicilan', nilai: kurang, jenis: 'minus' });
+  if (kurangPokok) rows.push({ label: 'Kebutuhan pokok', nilai: kurangPokok, jenis: 'minus' });
+  if (kurangCicilan) rows.push({ label: kc > 1 ? `Cicilan ${rp(n(cicilan))} × ${kc} bulan` : 'Cicilan utang', nilai: kurangCicilan, jenis: 'minus' });
   rows.push({ label: perBulan ? 'Penghasilan kena zakat per bulan' : 'Penghasilan kena zakat per tahun', nilai: dasar, jenis: 'total' });
   return { zakat, wajib, nisab, dasar, rows, perBulan, kali: k };
 }
