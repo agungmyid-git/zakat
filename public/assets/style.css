@@ -375,3 +375,7 @@ details.more > .hint { margin-bottom: 4px; }
   .status, .meter { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 details.more + .field, details.more + .check { margin-top: 14px; }
+.home { display: flex; align-items: center; gap: 10px; min-width: 0; color: inherit; text-decoration: none; border-radius: 12px; }
+.home:hover .brand-name { opacity: .85; }
+.home:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.home + .support { margin-left: auto; }
