@@ -18,7 +18,8 @@ function toast(msg) {
 // type: rp (rupiah), num (angka desimal), seg (pilihan), check
 const F = {
   periode: { type: 'seg', label: 'Dihitung per', opts: [['bulan', 'Bulan'], ['tahun', 'Tahun']], def: 'bulan' },
-  gaji: { type: 'rp', label: 'Gaji / pendapatan tetap', ph: 'mis. 10.000.000' },
+  gaji: { type: 'rp', label: 'Gaji / pendapatan tetap per bulan', ph: 'mis. 10.000.000' },
+  kali: { type: 'num', label: 'Dikalikan', def: 12, int: true, unit: 'bulan', hint: 'Gaji per bulan × jumlah bulan = gaji setahun. Isi 13 atau 14 bila gaji ke-13/14 ingin ikut dihitung di sini.' },
   lain: { type: 'rp', label: 'Pendapatan lain (bonus, THR, honor)', ph: '0' },
   pengurang: { type: 'rp', label: 'Kebutuhan pokok dan cicilan', ph: '0', hint: 'BAZNAS menghitung dari penghasilan bruto. Sebagian ulama dan lembaga membolehkan dikurangi kebutuhan pokok atau cicilan utang lebih dulu. Kosongkan untuk mengikuti BAZNAS.' },
   skema: { type: 'seg', label: 'Acuan nisab', opts: [['baznas', 'SK BAZNAS 2026'], ['emas', '85 g emas hari ini']], def: 'baznas' },
@@ -67,9 +68,9 @@ const TABS = [
   {
     id: 'penghasilan', t: 'Penghasilan', s: 'Gaji, profesi',
     title: 'Zakat penghasilan', intro: 'Zakat atas gaji, honor, dan pendapatan profesi. Dibayar setiap menerima penghasilan (bulanan) atau sekali setahun, sebesar 2,5%.',
-    fields: ['periode', 'gaji', 'lain', ['Opsional: kurangi kebutuhan pokok', 'pengurang'], 'skema', 'hargaEmas'],
-    hide: (s) => ({ hargaEmas: s.skema !== 'emas' }),
-    calc: (s) => zakatPenghasilan({ gaji: s.gaji, lain: s.lain, pengurang: s.pengurang, periode: s.periode, skema: s.skema, hargaEmas: s.hargaEmas }),
+    fields: ['periode', 'gaji', 'kali', 'lain', ['Opsional: kurangi kebutuhan pokok', 'pengurang'], 'skema', 'hargaEmas'],
+    hide: (s) => ({ hargaEmas: s.skema !== 'emas', kali: s.periode !== 'tahun' }),
+    calc: (s) => zakatPenghasilan({ gaji: s.gaji, kali: s.kali, lain: s.lain, pengurang: s.pengurang, periode: s.periode, skema: s.skema, hargaEmas: s.hargaEmas }),
   },
   {
     id: 'maal', t: 'Maal', s: 'Harta simpanan',

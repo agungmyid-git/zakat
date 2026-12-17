@@ -25,7 +25,7 @@ test('penghasilan tepat di nisab wajib, di bawahnya tidak', () => {
 });
 
 test('penghasilan tahunan + pengurang', () => {
-  const r = zakatPenghasilan({ gaji: 120_000_000, lain: 20_000_000, pengurang: 30_000_000, periode: 'tahun' });
+  const r = zakatPenghasilan({ gaji: 10_000_000, lain: 20_000_000, pengurang: 30_000_000, periode: 'tahun' });
   assert.equal(r.nisab, 91_681_728);
   assert.equal(r.dasar, 110_000_000);
   assert.equal(r.zakat, 2_750_000);
@@ -122,4 +122,11 @@ test('sewa, tambang, rikaz', () => {
   assert.equal(zakatLain({ jenis: 'sewa', nilai: 240_000_000, biaya: 40_000_000, hargaEmas: 2_000_000 }).zakat, 5_000_000);
   assert.equal(zakatLain({ jenis: 'tambang', nilai: 100_000_000, hargaEmas: 2_000_000 }).wajib, false);
   assert.equal(zakatLain({ jenis: 'rikaz', nilai: 10_000_000 }).zakat, 2_000_000);
+});
+
+test('penghasilan tahunan: gaji per bulan x jumlah bulan', () => {
+  const r = zakatPenghasilan({ gaji: 10_000_000, kali: 13, periode: 'tahun' });
+  assert.equal(r.dasar, 130_000_000);
+  assert.equal(r.zakat, 3_250_000);
+  assert.equal(zakatPenghasilan({ gaji: 10_000_000, kali: 13, periode: 'bulan' }).dasar, 10_000_000);
 });

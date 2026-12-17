@@ -46,11 +46,14 @@ export const nisabEmas = (hargaEmas = ACUAN.emas.harga) => bulat(ACUAN.emas.nisa
 // ---------- Zakat penghasilan (profesi) ----------
 // skema 'baznas': nisab tetap menurut SK Ketua BAZNAS; 'emas': 85 gram x harga emas hari ini.
 // periode 'bulan' | 'tahun'. pengurang: kebutuhan pokok/cicilan (opsional, tidak dipakai BAZNAS).
-export function zakatPenghasilan({ gaji, lain, pengurang, periode = 'bulan', skema = 'baznas', hargaEmas } = {}) {
-  const bruto = n(gaji) + n(lain);
+// Mode tahunan: gaji diisi per bulan lalu dikalikan jumlah bulan (kali, bawaan 12); lain diisi total setahun.
+export function zakatPenghasilan({ gaji, lain, pengurang, periode = 'bulan', skema = 'baznas', hargaEmas, kali = 12 } = {}) {
+  const perBulan = periode === 'bulan';
+  const k = perBulan ? 1 : Math.max(1, Math.floor(n(kali) || 12));
+  const gajiTotal = n(gaji) * k;
+  const bruto = gajiTotal + n(lain);
   const kurang = Math.min(n(pengurang), bruto);
   const dasar = bruto - kurang;
-  const perBulan = periode === 'bulan';
   let nisab;
   if (skema === 'emas') {
     const tahunan = nisabEmas(hargaEmas ?? ACUAN.emas.harga);
@@ -61,12 +64,12 @@ export function zakatPenghasilan({ gaji, lain, pengurang, periode = 'bulan', ske
   const wajib = dasar > 0 && dasar >= nisab;
   const zakat = wajib ? bulat(dasar * ACUAN.tarif) : 0;
   const rows = [
-    { label: 'Gaji / pendapatan tetap', nilai: n(gaji), jenis: 'plus' },
+    { label: k > 1 ? `Gaji ${rp(n(gaji))} × ${k} bulan` : 'Gaji / pendapatan tetap', nilai: gajiTotal, jenis: 'plus' },
   ];
   if (n(lain)) rows.push({ label: 'Pendapatan lain (bonus, THR, honor)', nilai: n(lain), jenis: 'plus' });
   if (kurang) rows.push({ label: 'Kebutuhan pokok / cicilan', nilai: kurang, jenis: 'minus' });
   rows.push({ label: perBulan ? 'Penghasilan kena zakat per bulan' : 'Penghasilan kena zakat per tahun', nilai: dasar, jenis: 'total' });
-  return { zakat, wajib, nisab, dasar, rows, perBulan };
+  return { zakat, wajib, nisab, dasar, rows, perBulan, kali: k };
 }
 
 // ---------- Zakat maal (harta simpanan & investasi) ----------
