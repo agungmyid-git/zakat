@@ -434,7 +434,7 @@ function applyTheme(t) {
   const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
   themeBtn.setAttribute('aria-label', dark ? 'Ganti ke mode terang' : 'Ganti ke mode gelap');
   themeBtn.textContent = dark ? '☀' : '☾';
-  $('meta[name="theme-color"]').content = dark ? '#0e0f1f' : '#4338ca';
+  $('meta[name="theme-color"]').content = dark ? '#17112b' : '#ff8a3c';
 }
 applyTheme(localStorage.getItem('theme'));
 themeBtn.addEventListener('click', () => {
