@@ -65,7 +65,7 @@ export function zakatPenghasilan({ gaji, lain, pokok, cicilan, kaliCicilan = 12,
   } else {
     nisab = perBulan ? ACUAN.penghasilan.nisabBulan : ACUAN.penghasilan.nisabTahun;
   }
-  const wajib = dasar > 0 && dasar >= nisab;
+  const wajib = nisab > 0 && dasar > 0 && dasar >= nisab;
   const zakat = wajib ? bulat(dasar * ACUAN.tarif) : 0;
   const rows = [
     { label: k > 1 ? `Gaji ${rp(n(gaji))} × ${k} bulan` : 'Gaji / pendapatan tetap', nilai: gajiTotal, jenis: 'plus' },
@@ -83,7 +83,7 @@ export function zakatMaal({ tabungan, emasPerak, investasi, piutang, asetLain, u
   const kurang = Math.min(n(utang), harta);
   const dasar = harta - kurang;
   const nisab = nisabEmas(hargaEmas ?? ACUAN.emas.harga);
-  const capai = dasar > 0 && dasar >= nisab;
+  const capai = nisab > 0 && dasar > 0 && dasar >= nisab;
   const wajib = capai && !!haul;
   const zakat = wajib ? bulat(dasar * ACUAN.tarif) : 0;
   const rows = [];
@@ -134,7 +134,7 @@ export function zakatPerdagangan({ kas, stok, piutang, utang, hargaEmas, haul = 
   const kurang = Math.min(n(utang), aset);
   const dasar = aset - kurang;
   const nisab = nisabEmas(hargaEmas ?? ACUAN.emas.harga);
-  const capai = dasar > 0 && dasar >= nisab;
+  const capai = nisab > 0 && dasar > 0 && dasar >= nisab;
   const wajib = capai && !!haul;
   const zakat = wajib ? bulat(dasar * ACUAN.tarif) : 0;
   const rows = [];
@@ -155,7 +155,7 @@ export function zakatPertanian({ hasilKg, hargaKg, komoditas = 'gabah', pengaira
   const nisabKg = komoditas === 'beras' ? ACUAN.pertanian.nisabBerasKg : ACUAN.pertanian.nisabGabahKg;
   const tarif = TARIF_PERTANIAN[pengairan] ?? TARIF_PERTANIAN.hujan;
   const wajib = kg > 0 && kg >= nisabKg;
-  const zakatKg = wajib ? Math.round(kg * tarif * 100) / 100 : 0;
+  const zakatKg = wajib ? Number((kg * tarif).toFixed(6)) : 0;
   const zakat = bulat(zakatKg * harga);
   const rows = [
     { label: 'Hasil panen', nilai: 0, jenis: 'info', teks: fmtKg(kg) },
@@ -242,14 +242,14 @@ export function zakatPeternakan({ jenis = 'sapi', ekor, hargaEkor, haul = true }
 
 // ---------- Zakat lain: sewa properti, tambang, rikaz ----------
 // sewa: (pendapatan sewa setahun - biaya) x 2,5% bila >= nisab 85 g emas.
-// tambang (ma'dan): nilai hasil x 2,5% bila >= nisab, tanpa haul. rikaz (harta temuan): 20%, tanpa nisab dan haul.
-export function zakatLain({ jenis = 'sewa', nilai, biaya, hargaEmas } = {}) {
+// tambang (ma'dan): nilai hasil x 2,5% bila >= nisab, setelah haul. rikaz (harta temuan): 20%, tanpa nisab dan haul.
+export function zakatLain({ haul = false, jenis = 'sewa', nilai, biaya, hargaEmas } = {}) {
   const bruto = n(nilai);
   const kurang = jenis === 'sewa' ? Math.min(n(biaya), bruto) : 0;
   const dasar = bruto - kurang;
   const tarif = jenis === 'rikaz' ? 0.2 : ACUAN.tarif;
   const nisab = jenis === 'rikaz' ? 0 : nisabEmas(hargaEmas ?? ACUAN.emas.harga);
-  const wajib = dasar > 0 && dasar >= nisab;
+  const wajib = dasar > 0 && (jenis === 'rikaz' || (nisab > 0 && dasar >= nisab && (jenis !== 'tambang' || haul)));
   const zakat = wajib ? bulat(dasar * tarif) : 0;
   const label = { sewa: 'Pendapatan sewa setahun', tambang: 'Nilai hasil tambang', rikaz: 'Nilai harta temuan (rikaz)' }[jenis];
   const rows = [{ label, nilai: bruto, jenis: 'plus' }];
@@ -262,5 +262,6 @@ export function zakatLain({ jenis = 'sewa', nilai, biaya, hargaEmas } = {}) {
 export function rp(v) { return 'Rp ' + Math.round(n(v)).toLocaleString('id-ID'); }
 export function fmtNum(v, d = 2) { return (+v || 0).toLocaleString('id-ID', { maximumFractionDigits: d }); }
 export function fmtGram(v) { return fmtNum(v, 3) + ' g'; }
-export function fmtKg(v) { return fmtNum(v, 2) + ' kg'; }
+export function fmtKg(v) { return fmtNum(v, 6) + ' kg'; }
 export function tarifStr(t) { return fmtNum(t * 100, 2) + '%'; }
+
