@@ -24,10 +24,11 @@ const F = {
   pokok: { type: 'rp', label: 'Kebutuhan pokok', ph: '0', hint: 'BAZNAS menghitung dari penghasilan bruto. Sebagian ulama dan lembaga membolehkan dikurangi kebutuhan pokok dan cicilan utang lebih dulu. Kosongkan untuk mengikuti BAZNAS. Isi untuk periode yang dipilih (sebulan atau setahun).' },
   cicilan: { type: 'rp', label: 'Cicilan utang per bulan', ph: '0' },
   kaliCicilan: { type: 'num', label: 'Cicilan dikalikan', def: 12, int: true, unit: 'bulan', hint: 'Cicilan per bulan × jumlah bulan cicilan dalam setahun.' },
-  skema: { type: 'seg', label: 'Acuan nisab', opts: [['baznas', 'SK BAZNAS 2026'], ['emas', '85 g emas hari ini']], def: 'baznas' },
+  skema: { type: 'seg', label: 'Acuan nisab', opts: [['baznas', 'SK BAZNAS 2026'], ['emas', 'Simulasi harga emas']], def: 'baznas' },
   hargaEmas: { type: 'rp', label: 'Harga emas per gram', def: ACUAN.emas.harga, hint: `${ACUAN.emas.sumber}, ${ACUAN.emas.tanggal}. Ubah sesuai harga hari ini (<a href="https://www.logammulia.com/id/harga-emas-hari-ini" target="_blank" rel="noopener">cek harga</a>).` },
   hargaPerak: { type: 'rp', label: 'Harga perak per gram', def: ACUAN.perak.harga, hint: `${ACUAN.perak.sumber}, ${ACUAN.perak.tanggal}.` },
-  haul: { type: 'check', label: 'Harta sudah dimiliki selama satu tahun (haul)', def: true },
+  kandang: { type: 'check', label: 'Ternak dipelihara dalam kandang untuk usaha', def: false },
+  haul: { type: 'check', label: 'Sudah mencapai haul (satu tahun Hijriah)', def: false },
 
   tabungan: { type: 'rp', label: 'Uang tunai, tabungan, deposito', ph: '0' },
   emasPerak: { type: 'rp', label: 'Emas, perak, permata (nilai rupiah)', ph: '0', hint: 'Emas perhiasan yang dipakai sehari-hari dalam batas wajar tidak dihitung.' },
@@ -101,15 +102,15 @@ const TABS = [
   {
     id: 'ternak', t: 'Ternak', s: 'Sapi, kambing',
     title: 'Zakat peternakan', intro: 'Ternak yang digembalakan atau diternakkan untuk dikembangbiakkan dan sudah dimiliki satu tahun. Nisab sapi/kerbau 30 ekor, kambing/domba 40 ekor. Ternak untuk dijual dihitung sebagai perdagangan.',
-    fields: ['jenisTernak', 'ekor', 'hargaEkor', 'haul'],
+    fields: ['kandang', 'jenisTernak', 'ekor', 'hargaEkor', 'haul'],
     calc: (s) => zakatPeternakan({ jenis: s.jenisTernak, ekor: s.ekor, hargaEkor: s.hargaEkor, haul: s.haul }),
   },
   {
     id: 'lain', t: 'Lainnya', s: 'Sewa, tambang',
     title: 'Zakat sewa, tambang, dan rikaz', intro: 'Pendapatan sewa properti (rumah, ruko, kos) setahun, hasil tambang, dan rikaz (harta temuan atau harta karun).',
-    fields: ['jenisLain', 'nilaiLain', 'biayaLain', ['Acuan nisab', 'hargaEmas']],
-    hide: (s) => ({ biayaLain: s.jenisLain !== 'sewa' }),
-    calc: (s) => zakatLain({ jenis: s.jenisLain, nilai: s.nilaiLain, biaya: s.biayaLain, hargaEmas: s.hargaEmas }),
+    fields: ['jenisLain', 'nilaiLain', 'biayaLain', 'haul', ['Acuan nisab', 'hargaEmas']],
+    hide: (s) => ({ haul: s.jenisLain !== 'tambang', hargaEmas: s.jenisLain === 'rikaz', biayaLain: s.jenisLain !== 'sewa' }),
+    calc: (s) => zakatLain({ haul: s.haul, jenis: s.jenisLain, nilai: s.nilaiLain, biaya: s.biayaLain, hargaEmas: s.hargaEmas }),
   },
   {
     id: 'fitrah', t: 'Fitrah', s: 'Per jiwa',
@@ -128,6 +129,13 @@ const TAB_BY_ID = Object.fromEntries(TABS.map((t) => [t.id, t]));
 
 // ---------- State ----------
 const S = {};
+const saved = new Map();
+function switchTab(next) {
+  saved.set(tab,{...S});
+  for(const k of Object.keys(S)) delete S[k];
+  Object.assign(S,DEFAULTS,saved.get(next));
+  tab=next;
+}
 const DEFAULTS = Object.fromEntries(Object.entries(F).filter(([, f]) => f.def !== undefined).map(([k, f]) => [k, f.def]));
 Object.assign(S, DEFAULTS);
 let tab = 'penghasilan';
@@ -234,6 +242,19 @@ function meter(dasar, nisab) {
 function render() {
   const t = TAB_BY_ID[tab];
   applyHide();
+  const mandatory = ['hargaEmas','hargaPerak','tarifFitrah','tarifFidyah','kali','kaliCicilan'];
+  const missing = mandatory.find(k => t.fields.flat().includes(k) && !t.hide?.(S)[k] &&
+    !(tab === 'emas' && !(k === 'hargaEmas' ? S.gramEmas : S.gramPerak)) && !(S[k] > 0));
+  const trade = tab === 'ternak' && S.kandang;
+  if (missing || trade) {
+    const note = trade ? 'Untuk ternak usaha dalam kandang, gunakan menu Dagang.' : F[missing].label + ' harus lebih dari nol.';
+    setHero(t.title, trade ? 'Pilih Dagang' : 'Lengkapi data', note);
+    $('#status').textContent = '';
+    $('#out').textContent = note;
+    $('#result').dataset.printTitle = t.title;
+    writeHash();
+    return;
+  }
   const r = t.calc(S);
   const isi = Object.keys(F).some((k) => t.fields.flat().includes(k) && F[k].type !== 'seg' && F[k].type !== 'check' && S[k] && S[k] !== DEFAULTS[k]);
   let html = '';
@@ -284,12 +305,12 @@ function render() {
   } else if (tab === 'lain') {
     const j = S.jenisLain;
     setHero({ sewa: 'Zakat sewa properti', tambang: 'Zakat tambang', rikaz: 'Zakat rikaz' }[j], rp(r.zakat), j === 'rikaz' ? 'Tarif 20%, tanpa nisab dan haul' : `Nisab 85 g emas = ${rp(r.nisab)}`);
-    if (isi) status = statusHtml(r.wajib, r.wajib ? `${tarifStr(r.tarif)} dari ${j === 'sewa' ? 'pendapatan bersih' : 'nilainya'}` : 'di bawah nisab');
+    if (isi) status = statusHtml(r.wajib, r.wajib ? `${tarifStr(r.tarif)} dari ${j === 'sewa' ? 'pendapatan bersih' : 'nilainya'}` : j === 'tambang' && !S.haul && r.dasar >= r.nisab ? 'belum haul' : 'di bawah nisab');
     if (j !== 'rikaz') html += meter(r.dasar, r.nisab);
     html += rowsHtml(r.rows);
     notes.push({
       sewa: 'Zakat properti yang disewakan dihitung dari pendapatan sewa bersih setahun, 2,5% bila mencapai nisab 85 gram emas. Nilai bangunannya sendiri tidak dizakati.',
-      tambang: "Hasil tambang (ma'dan) seperti emas, perak, batu bara: 2,5% dari nilai hasil bila mencapai nisab, dibayar saat diperoleh tanpa menunggu haul.",
+      tambang: "Hasil tambang (ma'dan) seperti emas, perak, batu bara: 2,5% dari nilai hasil bila mencapai nisab, dibayar setelah haul (PMA 52/2014 Pasal 22).",
       rikaz: 'Rikaz adalah harta terpendam peninggalan masa lalu yang ditemukan. Zakatnya 20% (seperlima) saat ditemukan, tanpa nisab dan haul (HR. Bukhari dan Muslim).',
     }[j]);
   } else if (tab === 'fitrah') {
@@ -321,7 +342,7 @@ function writeHash() {
   const p = new URLSearchParams();
   p.set('j', tab);
   for (const k of new Set(t.fields.flat())) {
-    if (!F[k]) continue;
+    if (!F[k] || t.hide?.(S)[k]) continue;
     if (S[k] === DEFAULTS[k] || (S[k] === 0 && DEFAULTS[k] === undefined) || S[k] === undefined) continue;
     p.set(k, F[k].type === 'check' ? (S[k] ? '1' : '0') : S[k]);
   }
@@ -329,14 +350,17 @@ function writeHash() {
   history.replaceState(null, '', qs === 'j=penghasilan' ? location.pathname : '#' + qs);
 }
 function readHash() {
+  for(const k of Object.keys(S)) delete S[k];
+  Object.assign(S, DEFAULTS);
+  tab="penghasilan";
   const p = new URLSearchParams(location.hash.slice(1));
-  if (TAB_BY_ID[p.get('j')]) tab = p.get('j');
+  if (Object.hasOwn(TAB_BY_ID,p.get('j'))) tab = p.get('j');
   for (const [k, v] of p) {
     const f = F[k];
-    if (!f) continue;
+    if (!Object.hasOwn(F,k) || !TAB_BY_ID[tab].fields.flat().includes(k)) continue;
     if (f.type === 'check') S[k] = v === '1';
     else if (f.type === 'seg') { if (f.opts.some(([o]) => o === v)) S[k] = v; }
-    else S[k] = Number(v) || 0;
+    else if(Number.isFinite(+v) && +v>=0 && +v<=Number.MAX_SAFE_INTEGER) S[k] = +v;
   }
 }
 
@@ -346,12 +370,12 @@ function buildTabs() {
   $('#tabs').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-tab]');
     if (!b || b.dataset.tab === tab) return;
-    tab = b.dataset.tab; renderForm(); render();
+    switchTab(b.dataset.tab); renderForm(); render();
   });
   $('#tabs').addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
     const i = TABS.findIndex((t) => t.id === tab);
-    tab = TABS[(i + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length].id;
+    switchTab(TABS[(i + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length].id);
     renderForm(); render();
     $(`#tabs button[data-tab="${tab}"]`).focus();
   });
@@ -381,6 +405,14 @@ fields.addEventListener('input', (e) => {
   const k = el.dataset.k;
   if (!k || el.type !== 'text') return;
   const f = F[k];
+  el.setCustomValidity('');
+  if (/[-−]/.test(el.value) || ((f.int || f.type==='rp' || f.type==='step') && el.value.includes(','))) {
+    el.setCustomValidity('Gunakan angka positif sesuai satuan.');
+    el.reportValidity();
+    S[k]=0;
+    el.value='';
+    update();return;
+  }
   if (f.type === 'step') {
     const v = Math.min(f.max ?? 999, parseRp(el.value));
     el.value = el.value === '' ? '' : v;
@@ -404,12 +436,24 @@ fields.addEventListener('blur', (e) => {
   if (k && F[k]?.type === 'step') el.value = S[k];
 }, true);
 
+const examples = {
+  penghasilan:{gaji:10000000}, maal:{tabungan:250000000,haul:true},
+  emas:{gramEmas:100,haul:true}, dagang:{kas:50000000,stok:200000000,utangDagang:10000000,haul:true},
+  pertanian:{hasilKg:1000,hargaKg:6500},ternak:{ekor:70,haul:true},
+  lain:{nilaiLain:300000000,biayaLain:20000000},fitrah:{jiwa:4},fidyah:{hari:5,orang:2}
+};
+$('#sample').onclick = () => {
+  for (const k of TAB_BY_ID[tab].fields.flat()) if(F[k]) S[k]=DEFAULTS[k]??0;
+  Object.assign(S,examples[tab]);
+  renderForm();render();toast('Data contoh dimuat');
+};
 $('#reset').onclick = () => {
   for (const k of new Set(TAB_BY_ID[tab].fields.flat())) { if (F[k]) S[k] = DEFAULTS[k] ?? 0; }
   renderForm(); render();
   toast('Isian dikosongkan');
 };
 $('#share').onclick = async () => {
+  writeHash();
   try { await navigator.clipboard.writeText(location.href); toast('Tautan disalin'); }
   catch { prompt('Salin tautan ini:', location.href); }
 };
@@ -457,3 +501,4 @@ buildTabs();
 renderForm();
 render();
 addEventListener('hashchange', () => { readHash(); renderForm(); render(); });
+
