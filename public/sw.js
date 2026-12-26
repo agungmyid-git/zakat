@@ -1,6 +1,6 @@
 // Service worker: simpan file aplikasi agar bisa dipakai offline.
 // Naikkan VERSION tiap rilis.
-const VERSION = "v2.0";
+const VERSION = "v2.0.1";
 const CACHE = "zakat-" + VERSION;
 const ASSETS = ["/", "/assets/style.css", "/assets/app.js", "/assets/zakat.js", "/manifest.webmanifest",
   "/icons/icon-192.png", "/icons/icon-512.png", "/icons/maskable-512.png", "/icons/apple-touch-icon.png", "/icons/logo-64.png", "/icons/favicon-32.png", "/favicon.ico", "/fonts/jakarta.woff2"];
